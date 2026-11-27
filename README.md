@@ -11,10 +11,11 @@ vidIQ না থাকলে, কানেক্টর বন্ধ থাকল
 
 ## একবার সেটআপ
 ```bash
-# ffmpeg লাগবে: Windows -> https://ffmpeg.org/download.html , Mac -> brew install ffmpeg
+# Windows: নিচের setup-windows.bat চালালেই সব হয়ে যায়। Mac: brew install ffmpeg
 pip install -r requirements.txt
 ```
-বাংলা লেখার জন্য কম্পিউটারে **Noto Sans Bengali** ফন্ট থাকতে হবে (Google Fonts থেকে ফ্রি)।
+বাংলা ফন্ট: Windows-এ Nirmala UI আগে থেকেই আছে; Mac/Linux-এ **Noto Sans Bengali** লাগবে (Google Fonts থেকে ফ্রি)।
+Windows-এ কমান্ডে `python3`-এর বদলে `python` লিখবেন।
 ইন্টারনেট না থাকলে `espeak-ng` ইনস্টল থাকলে সেটা দিয়ে ভয়েস হবে (রোবটিক শোনাবে, তবে কাজ চলবে)।
 
 ## ব্যবহার
@@ -53,23 +54,17 @@ python3 studio.py dub raw.mp4 --file voice.txt -o final.mp4 --keep-audio  # আ�
 | `slideshow_video` | ছবি + ভয়েস + সাবটাইটেল দিয়ে দ্রুত ভিডিও |
 | `preview_frame`, `list_files` | রেজাল্ট দেখা/চেক করা |
 
-**সেটআপ (একবার):**
-```bash
-pip install -r requirements.txt
-playwright install chromium
-```
-**Claude Desktop:** Settings → Developer → Edit Config → `claude_desktop_config.json`-এ যোগ করুন (পাথ নিজের মতো বদলাবেন), তারপর Claude রিস্টার্ট দিন:
-```json
-{
-  "mcpServers": {
-    "paincure-studio": {
-      "command": "python3",
-      "args": ["C:/Users/YOU/mahadi.pain-cure/studio_mcp.py"]
-    }
-  }
-}
-```
-**Claude Code:** `claude mcp add paincure-studio -- python3 /path/to/mahadi.pain-cure/studio_mcp.py`
+**Windows 10/11-এ সেটআপ (একবার, ৫-১০ মিনিট):**
+1. https://www.python.org/downloads/ থেকে Python ইনস্টল করুন। ইনস্টলের প্রথম পেজে **"Add python.exe to PATH"** টিক দিতে ভুলবেন না।
+2. এই রিপোজিটরি ZIP হিসেবে ডাউনলোড করে আনজিপ করুন (GitHub → Code → Download ZIP)।
+3. ফোল্ডারের ভেতরে **`setup-windows.bat`**-এ ডাবল-ক্লিক করুন। এটা ffmpeg, Python প্যাকেজ আর ব্রাউজার ইনস্টল করে Claude Desktop-এ কানেক্টর যোগ করে দেবে। আপনার আগের কানেক্টরগুলো মুছবে না।
+4. Claude Desktop পুরো বন্ধ করুন (টাস্কবারের কোণে Claude আইকনে রাইট-ক্লিক → Quit), তারপর আবার খুলুন।
+
+বাংলা ফন্ট নিয়ে চিন্তা নেই: Windows-এ "Nirmala UI" নামে বাংলা ফন্ট আগে থেকেই থাকে, টুল সেটাই ব্যবহার করে।
+অফিসের পিসিতে winget বা ইনস্টল ব্লক থাকলে IT-কে বলতে হতে পারে। ffmpeg হাতে ইনস্টল করতে হলে: https://www.gyan.dev/ffmpeg/builds/
+
+**Mac/Linux:** `pip install -r requirements.txt && playwright install chromium && python3 studio_mcp.py --install`
+**Claude Code:** `claude mcp add paincure-studio -- python /path/to/mahadi.pain-cure/studio_mcp.py`
 
 সব ফাইল জমা হয় `~/PainCureStudio` ফোল্ডারে (বদলাতে চাইলে `STUDIO_OUT` env দিন)।
 তারপর Claude-কে শুধু বলুন: *"কোমর ব্যথা নিয়ে ১৫ সেকেন্ডের একটা Reels বানাও, বাংলা ভয়েসসহ, শেষে 3D অ্যানিমেশন"*।

@@ -4,7 +4,7 @@
 Claude নিজেই ডিজাইন/অ্যানিমেশন (HTML/CSS/JS, 3D-র জন্য three.js) লেখে, এই সার্ভার
 সেটা আপনার কম্পিউটারে ছবি/MP4 বানায়। ভয়েস ও ভিডিও জোড়া লাগানো লোকালি ffmpeg দিয়ে হয়।
 """
-import argparse, os, subprocess, tempfile
+import argparse, asyncio, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP, Image
@@ -17,7 +17,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 INSTRUCTIONS = """Pain-Cure Studio: you are the designer and editor; these tools render on the user's machine.
 - Image/post/thumbnail: write a full HTML page (inline CSS, fixed px size = width x height) and call design_image. Look at the returned picture and fix problems before telling the user it is done.
 - Animated video / motion graphics / 3D: write HTML whose motion is driven by CSS animations (they are seeked frame by frame) and/or a global `window.renderFrame = (t) => {...}` (t = seconds; use it for canvas or three.js 3D — never rely on requestAnimationFrame timing). Call animate_video, then preview_frame at a few times to check it.
-- Bengali text: font-family 'Noto Sans Bengali' (or load it from Google Fonts).
+- Bengali text: font-family 'Noto Sans Bengali', 'Nirmala UI', sans-serif (Nirmala UI ships with Windows).
 - Voice: call voiceover first; it returns the duration. Make the animation that long and pass the mp3 as `audio` to animate_video. Use dub_video to put a voice on an existing video, slideshow_video for quick scripts with photos.
 - Relative paths resolve inside the studio folder (images the HTML uses should be there too)."""
 
@@ -101,29 +101,29 @@ async def animate_video(html: str, duration: float, output: str = "animation.mp4
 
 
 @mcp.tool()
-def voiceover(text: str, output: str = "voice.mp3", voice: str = studio.VOICE, rate: str = "+0%") -> str:
+async def voiceover(text: str, output: str = "voice.mp3", voice: str = studio.VOICE, rate: str = "+0%") -> str:
     """লেখা থেকে ভয়েস (mp3)। voice: bn-BD-NabanitaNeural (মহিলা), bn-BD-PradeepNeural (পুরুষ), en-US-AriaNeural ইত্যাদি। rate যেমন '+10%'."""
     out = p(output)
-    studio.tts(text, out, voice, rate)
+    await asyncio.to_thread(studio.tts, text, out, voice, rate)
     return f"saved: {out}, duration {studio.duration(out):.2f}s"
 
 
 @mcp.tool()
-def dub_video(input: str, text: str, output: str = "dubbed.mp4", keep_audio: bool = False,
+async def dub_video(input: str, text: str, output: str = "dubbed.mp4", keep_audio: bool = False,
               voice: str = studio.VOICE, rate: str = "+0%") -> str:
     """আগে থেকে থাকা ভিডিওতে ভয়েস দেয়। keep_audio=True হলে আসল আওয়াজ হালকা করে রাখে।"""
-    studio.dub(argparse.Namespace(input=p(input), text=text, file=None, output=p(output),
+    await asyncio.to_thread(studio.dub, argparse.Namespace(input=p(input), text=text, file=None, output=p(output),
                                   keep_audio=keep_audio, voice=voice, rate=rate))
     return f"saved: {p(output)}"
 
 
 @mcp.tool()
-def slideshow_video(script: str, output: str = "slideshow.mp4", size: str = "1080x1920", music: str | None = None,
+async def slideshow_video(script: str, output: str = "slideshow.mp4", size: str = "1080x1920", music: str | None = None,
                     voice: str = studio.VOICE, rate: str = "+0%") -> str:
     """দ্রুত ভিডিও: প্রতিটা প্যারাগ্রাফ একটা দৃশ্য (ভয়েস + বাংলা সাবটাইটেল)। শুরুতে [img: ছবি.jpg] দিলে সেই ছবি zoom সহ।"""
     f = OUT / "_script.txt"
     f.write_text(script, encoding="utf-8")
-    studio.make_video(argparse.Namespace(script=f, output=p(output), size=size, music=music and p(music),
+    await asyncio.to_thread(studio.make_video, argparse.Namespace(script=f, output=p(output), size=size, music=music and p(music),
                                          voice=voice, rate=rate, font_size=None))
     return f"saved: {p(output)}"
 
@@ -143,5 +143,30 @@ def list_files() -> str:
     return f"{OUT}\n" + "\n".join(sorted(f.name for f in OUT.iterdir() if not f.name.startswith("_")))
 
 
+def claude_config():
+    """Claude Desktop-এর config ফাইলের জায়গা (Windows Store ভার্সনেরটাও)।"""
+    if sys.platform == "win32":
+        store = sorted(Path(os.environ["LOCALAPPDATA"], "Packages").glob("Claude_*/LocalCache/Roaming/Claude"))
+        return (store[0] if store else Path(os.environ["APPDATA"], "Claude")) / "claude_desktop_config.json"
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/Claude/claude_desktop_config.json"
+    return Path.home() / ".config/Claude/claude_desktop_config.json"
+
+
+def install(cfg):
+    """অন্য কানেক্টরগুলো না মুছে paincure-studio যোগ করে।"""
+    data = json.loads(cfg.read_text(encoding="utf-8") or "{}") if cfg.exists() else {}
+    data.setdefault("mcpServers", {})["paincure-studio"] = {"command": sys.executable,
+                                                            "args": [str(Path(__file__).resolve())]}
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    return cfg
+
+
 if __name__ == "__main__":
-    mcp.run()
+    if sys.argv[1:] == ["--install"]:
+        print(f"✅ Claude Desktop-এ যোগ হয়েছে: {install(claude_config())}\nClaude Desktop পুরো বন্ধ করে (tray থেকে Quit) আবার খুলুন।")
+        if not shutil.which("ffmpeg"):
+            print("⚠️ ffmpeg পাওয়া যাচ্ছে না। কম্পিউটার একবার রিস্টার্ট দিন।")
+    else:
+        mcp.run()

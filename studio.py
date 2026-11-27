@@ -9,11 +9,13 @@ import argparse, asyncio, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 VOICE = "bn-BD-NabanitaNeural"  # পুরুষ কণ্ঠ: bn-BD-PradeepNeural
-FONT = "Noto Sans Bengali"
+FONT = "Nirmala UI" if sys.platform == "win32" else "Noto Sans Bengali"  # Windows-এ বাংলা ফন্ট আগে থেকেই থাকে
+# Claude Desktop pipe দিয়ে চালালে Windows-এ cp1252 হয়, বাংলা print করলে crash করে
+sys.stdout.reconfigure(encoding="utf-8"); sys.stderr.reconfigure(encoding="utf-8")
 
 
-def run(*cmd):
-    subprocess.run([str(c) for c in cmd], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+def run(*cmd, cwd=None):
+    subprocess.run([str(c) for c in cmd], check=True, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
 def duration(path):
@@ -76,7 +78,7 @@ def parse_script(text):
 
 def make_video(args):
     w, h = map(int, args.size.split("x"))
-    base = Path(args.script).parent
+    base = Path(args.script).resolve().parent
     scenes = parse_script(Path(args.script).read_text(encoding="utf-8"))
     if not scenes:
         sys.exit("স্ক্রিপ্ট ফাঁকা।")
@@ -84,7 +86,7 @@ def make_video(args):
     with tempfile.TemporaryDirectory() as tmp:
         tmp, clips = Path(tmp), []
         for i, (img, text) in enumerate(scenes):
-            print(f"দৃশ্য {i + 1}/{len(scenes)}: {text[:40]}")
+            print(f"দৃশ্য {i + 1}/{len(scenes)}: {text[:40]}", file=sys.stderr)  # stdout MCP-র জন্য ফাঁকা রাখি
             audio = tts(text, tmp / f"a{i}.mp3", args.voice, args.rate)
             d = duration(audio) + 0.4
             sub = tmp / f"s{i}.ass"
@@ -96,13 +98,13 @@ def make_video(args):
             else:
                 src = ["-f", "lavfi", "-i", f"color=c={colors[i % len(colors)]}:s={w}x{h}:r=30"]
                 vf = ""
-            vf += f"ass={sub}:shaping=complex,format=yuv420p"
+            vf += f"ass={sub.name}:shaping=complex,format=yuv420p"
             clip = tmp / f"c{i}.mp4"
             run("ffmpeg", "-y", *src, "-i", audio, "-t", f"{d:.2f}", "-vf", vf, "-af", "apad",
-                "-c:v", "libx264", "-preset", "veryfast", "-r", "30", "-c:a", "aac", "-ar", "44100", "-ac", "2", clip)
+                "-c:v", "libx264", "-preset", "veryfast", "-r", "30", "-c:a", "aac", "-ar", "44100", "-ac", "2", clip, cwd=tmp)
             clips.append(clip)
         lst = tmp / "list.txt"
-        lst.write_text("".join(f"file '{c}'\n" for c in clips))
+        lst.write_text("".join(f"file '{c.as_posix()}'\n" for c in clips))
         joined = tmp / "joined.mp4"
         run("ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined)
         if args.music:
@@ -111,7 +113,7 @@ def make_video(args):
                 "-c:v", "copy", "-c:a", "aac", args.output)
         else:
             shutil.copy(joined, args.output)
-    print(f"✅ তৈরি: {args.output}")
+    print(f"✅ তৈরি: {args.output}", file=sys.stderr)
 
 
 def dub(args):
@@ -123,7 +125,7 @@ def dub(args):
         else:
             mix = ["-map", "0:v", "-map", "1:a"]
         run("ffmpeg", "-y", "-i", args.input, "-i", audio, *mix, "-c:v", "copy", "-c:a", "aac", args.output)
-    print(f"✅ তৈরি: {args.output}")
+    print(f"✅ তৈরি: {args.output}", file=sys.stderr)
 
 
 def main():
@@ -152,7 +154,7 @@ def main():
         p.error("লেখা দিন অথবা --file দিন")
     if a.cmd == "voice":
         tts(Path(a.file).read_text(encoding="utf-8") if a.file else a.text, a.output, a.voice, a.rate)
-        print(f"✅ তৈরি: {a.output}")
+        print(f"✅ তৈরি: {a.output}", file=sys.stderr)
     else:
         (make_video if a.cmd == "video" else dub)(a)
 

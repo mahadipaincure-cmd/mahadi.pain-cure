@@ -5,3 +5,9 @@ assert [x[2] for x in c] == ["এক।", "দুই দুই!", "three."] and 
 s = parse_script("# note\n[img: a.jpg] হ্যালো\n\nদ্বিতীয়\n")
 assert s == [("a.jpg", "হ্যালো"), (None, "দ্বিতীয়")], s
 print("ok")
+import json, tempfile, pathlib, studio_mcp
+cfg = pathlib.Path(tempfile.mkdtemp()) / "c.json"
+cfg.write_text('{"mcpServers": {"other": {"command": "x"}}}')
+d = json.loads(studio_mcp.install(cfg).read_text())
+assert set(d["mcpServers"]) == {"other", "paincure-studio"}, d
+print("install ok")
