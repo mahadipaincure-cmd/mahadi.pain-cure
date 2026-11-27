@@ -39,8 +39,46 @@ python3 studio.py dub raw.mp4 --file voice.txt -o final.mp4 --keep-audio  # আ�
 ছবি দিতে চাইলে প্যারাগ্রাফের শুরুতে `[img: photos/back-pain.jpg]` লিখুন; না দিলে রঙিন ব্যাকগ্রাউন্ড হবে।
 `#` দিয়ে শুরু করা লাইন বাদ যায়।
 
+## Claude-এর ভেতরে স্টুডিও (MCP কানেক্টর) — মূল জিনিস
+`studio_mcp.py` একটা লোকাল MCP সার্ভার। এটা যোগ করলে Claude নিজেই ডিজাইনার আর এডিটরের কাজ করে:
+ডিজাইন বা অ্যানিমেশন লেখে, এই সার্ভার আপনার কম্পিউটারে ছবি বা MP4 বানায়, তারপর Claude রেজাল্ট দেখে নিজেই ঠিক করে।
+টাকা যায় শুধু Claude-এর সাবস্ক্রিপশনে; Canva, vidIQ বা অন্য কোনো অ্যাকাউন্ট লাগে না।
+
+| টুল | কাজ |
+|---|---|
+| `design_image` | পোস্ট, থাম্বনেইল, পোস্টার PNG (Canva-র মতো) |
+| `animate_video` | মোশন গ্রাফিক্স / টেক্সট অ্যানিমেশন / three.js দিয়ে 3D → MP4, ভয়েস আর মিউজিকসহ |
+| `voiceover` | লেখা থেকে বাংলা/ইংরেজি ভয়েস |
+| `dub_video` | আগের ভিডিওতে ভয়েস বসানো |
+| `slideshow_video` | ছবি + ভয়েস + সাবটাইটেল দিয়ে দ্রুত ভিডিও |
+| `preview_frame`, `list_files` | রেজাল্ট দেখা/চেক করা |
+
+**সেটআপ (একবার):**
+```bash
+pip install -r requirements.txt
+playwright install chromium
+```
+**Claude Desktop:** Settings → Developer → Edit Config → `claude_desktop_config.json`-এ যোগ করুন (পাথ নিজের মতো বদলাবেন), তারপর Claude রিস্টার্ট দিন:
+```json
+{
+  "mcpServers": {
+    "paincure-studio": {
+      "command": "python3",
+      "args": ["C:/Users/YOU/mahadi.pain-cure/studio_mcp.py"]
+    }
+  }
+}
+```
+**Claude Code:** `claude mcp add paincure-studio -- python3 /path/to/mahadi.pain-cure/studio_mcp.py`
+
+সব ফাইল জমা হয় `~/PainCureStudio` ফোল্ডারে (বদলাতে চাইলে `STUDIO_OUT` env দিন)।
+তারপর Claude-কে শুধু বলুন: *"কোমর ব্যথা নিয়ে ১৫ সেকেন্ডের একটা Reels বানাও, বাংলা ভয়েসসহ, শেষে 3D অ্যানিমেশন"*।
+
 ## যা এই টুলে নেই
-vidIQ-এর AI ভিডিও জেনারেশন (Veo/Kling মডেল), 3D অ্যানিমেশন, thumbnail AI, YouTube analytics — এগুলো পেইড AI সার্ভিস, টোকেন ছাড়া বানানো সম্ভব না।
-স্ক্রিপ্ট লেখার জন্য Claude-কে বলুন; ছবি Canva/ফোন থেকে নিন; 3D লাগলে ফ্রি **Blender** ব্যবহার করুন।
+- আসল মানুষের মতো দেখতে AI ভিডিও (Veo/Kling ধরনের) আর ফটোরিয়েলিস্টিক AI ছবি: Claude ছবি/ভিডিও "জেনারেট" করতে পারে না, কোড দিয়ে ডিজাইন/অ্যানিমেশন আঁকে। আসল ফুটেজ বা ছবি আপনার ফোন থেকে দিন।
+- ভয়েস: Claude নিজে কথা বলতে পারে না। তাই Microsoft Edge-এর ফ্রি কণ্ঠ ব্যবহার হয় (কোনো অ্যাকাউন্ট/টাকা লাগে না, ইন্টারনেট লাগে); ইন্টারনেট না থাকলে লোকাল espeak-ng।
+- YouTube analytics/keyword ডেটা।
 
 টেস্ট: `python3 examples/test_studio.py`
+
+

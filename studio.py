@@ -36,6 +36,7 @@ def tts(text, out, voice=VOICE, rate="+0%"):
     wav = Path(out).with_suffix(".wav")
     run("espeak-ng", "-v", "bn" if re.search(r"[ঀ-৿]", text) else "en", "-s", "150", "-w", wav, text)
     run("ffmpeg", "-y", "-i", wav, out)
+    wav.unlink()
     return out
 
 
